@@ -14,6 +14,7 @@ from nu.psi import Core as Core
 from nu.psi import build_core as build_core
 from nu.psi.contracts.alpha import Artifact as Artifact
 from nu.psi.contracts.alpha import ArtifactRef as ArtifactRef
+from nu.psi.contracts.alpha import ArtifactWrite as ArtifactWrite
 from nu.psi.contracts.alpha import AxisDefinition as AxisDefinition
 from nu.psi.contracts.alpha import AxisKind as AxisKind
 from nu.psi.contracts.alpha import Capability as Capability
@@ -56,6 +57,7 @@ from nu.psi.contracts.beta import resolve_feature as resolve_feature
 from nu.psi.contracts.beta import resolve_features as resolve_features
 from nu.psi.contracts.beta import tombstone_entity as tombstone_entity
 from nu.psi.contracts.beta import validate_artifact as validate_artifact
+from nu.psi.contracts.beta import validate_artifact_capability as validate_artifact_capability
 from nu.psi.contracts.beta import validate_axis as validate_axis
 from nu.psi.contracts.beta import validate_entity as validate_entity
 from nu.psi.contracts.beta import validate_query as validate_query
@@ -78,6 +80,7 @@ __all__ = [
     "ActionKind",
     "Artifact",
     "ArtifactRef",
+    "ArtifactWrite",
     "AxisDefinition",
     "AxisKind",
     "CONTRACT_VERSION",
@@ -132,6 +135,7 @@ __all__ = [
     "resolve_feature",
     "resolve_features",
     "validate_artifact",
+    "validate_artifact_capability",
     "validate_axis",
     "validate_entity",
     "validate_query",

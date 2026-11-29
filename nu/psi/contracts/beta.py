@@ -19,6 +19,7 @@ from nu.beta.public import resolve_feature as resolve_feature
 from nu.beta.public import resolve_features as resolve_features
 from nu.beta.public import tombstone_entity as tombstone_entity
 from nu.beta.public import validate_artifact as validate_artifact
+from nu.beta.public import validate_artifact_capability as validate_artifact_capability
 from nu.beta.public import validate_axis as validate_axis
 from nu.beta.public import validate_entity as validate_entity
 from nu.beta.public import validate_query as validate_query
@@ -43,6 +44,7 @@ __all__ = [
     "resolve_features",
     "tombstone_entity",
     "validate_artifact",
+    "validate_artifact_capability",
     "validate_axis",
     "validate_entity",
     "validate_query",

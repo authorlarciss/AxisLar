@@ -13,8 +13,12 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from nu.alpha.public.entities import ArtifactRef
+from nu.alpha.public.errors import DomainError
 
 #: Алгоритм адресации артефактов. Меняется только вместе с контрактом.
 HASH_ALGO = "sha256"
@@ -62,4 +66,32 @@ def make_artifact(data: bytes, media_type: str) -> Artifact:
     return Artifact(content_hash=content_hash_of(data), media_type=media_type, data=data)
 
 
-__all__ = ["HASH_ALGO", "Artifact", "content_hash_of", "make_artifact"]
+@dataclass(frozen=True, slots=True)
+class ArtifactWrite:
+    """Результат записи потока: ссылка при успехе, ошибки при отказе.
+
+    Ошибки остаются значениями (DOMAIN §7), поэтому «положить поток» не
+    бросает исключение и не возвращает голый хэш: успех и отказ различает
+    одно поле. `ref is None` тогда и только тогда, когда есть ошибки.
+    """
+
+    ref: ArtifactRef | None
+    errors: tuple[DomainError, ...] = ()
+
+    @property
+    def ok(self) -> bool:
+        """Запись состоялась."""
+        return self.ref is not None
+
+    @classmethod
+    def failed(cls, *errors: DomainError) -> ArtifactWrite:
+        """Отказ записи."""
+        return cls(ref=None, errors=tuple(errors))
+
+    @classmethod
+    def stored(cls, ref: ArtifactRef) -> ArtifactWrite:
+        """Успешная запись (в том числе дедуплицированная)."""
+        return cls(ref=ref)
+
+
+__all__ = ["HASH_ALGO", "Artifact", "ArtifactWrite", "content_hash_of", "make_artifact"]

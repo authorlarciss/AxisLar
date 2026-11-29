@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from io import BytesIO
 
 from nu.psi.contracts.alpha import (
     Artifact,
@@ -11,6 +12,7 @@ from nu.psi.contracts.alpha import (
     Entity,
     EntityId,
     ErrorCode,
+    content_hash_of,
     make_artifact,
 )
 from nu.psi.contracts.delta import DeltaResolver, IStorageEngine
@@ -116,3 +118,56 @@ async def test_entity_refs_survive_round_trip() -> None:
 
     fetched = await store.get(EntityId("e-1"))
     assert fetched is not None and fetched.artifacts == entity.artifacts
+
+
+async def test_stream_write_and_read_round_trip() -> None:
+    """ADR-0027: поток не поднимается в память целиком и читается обратно."""
+    store = engine()
+    payload = b"stream-payload" * 100
+
+    written = await store.put_artifact_stream(BytesIO(payload), "application/octet-stream")
+    assert written.errors == () and written.ref is not None
+    assert written.ref.content_hash == content_hash_of(payload)
+    assert written.ref.size == len(payload)
+
+    stream = await store.open_artifact(written.ref.content_hash)
+    assert stream is not None
+    try:
+        assert stream.read() == payload
+    finally:
+        stream.close()
+
+    assert await store.get_artifact(written.ref.content_hash) == make_artifact(
+        payload, "application/octet-stream"
+    )
+
+
+async def test_stream_write_is_deduplicated() -> None:
+    store = engine()
+    payload = b"same-stream-bytes"
+    first = await store.put_artifact_stream(BytesIO(payload), "text/plain")
+    second = await store.put_artifact_stream(BytesIO(payload), "text/plain")
+    assert first.ref is not None and second.ref is not None
+    assert first.ref == second.ref
+    assert len(await store.list_artifacts()) == 1
+
+
+async def test_stream_size_mismatch_is_rejected() -> None:
+    store = engine()
+    written = await store.put_artifact_stream(BytesIO(b"12345"), "text/plain", size=4)
+    assert written.ref is None
+    assert {error.code for error in written.errors} == {ErrorCode.ARTIFACT_SIZE_MISMATCH}
+    assert await store.list_artifacts() == (), "отказ не должен оставлять байты"
+
+
+async def test_stream_media_type_mismatch_is_rejected() -> None:
+    store = engine()
+    await store.put_artifact(PREVIEW)
+    written = await store.put_artifact_stream(BytesIO(PREVIEW.data), "image/jpeg")
+    assert written.ref is None
+    assert {error.code for error in written.errors} == {ErrorCode.ARTIFACT_MISMATCH}
+
+
+async def test_open_artifact_missing_returns_none() -> None:
+    store = engine()
+    assert await store.open_artifact("f" * 64) is None

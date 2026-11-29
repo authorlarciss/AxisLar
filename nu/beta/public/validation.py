@@ -215,6 +215,25 @@ def validate_entity(
     return errors
 
 
+def validate_artifact_capability(
+    capabilities: frozenset[Capability] = frozenset(),
+) -> list[DomainError]:
+    """Проверить, что бэкенд умеет хранить артефакты.
+
+    Вынесено из `validate_artifact` ради потоковой записи (ADR-0027): у
+    потока ещё нет готового `Artifact`, а совместимость с возможностями
+    проверяется до чтения байтов.
+    """
+    if Capability.ARTIFACTS not in capabilities:
+        return [
+            DomainError(
+                code=ErrorCode.UNSUPPORTED_ARTIFACT,
+                detail="backend does not support artifacts",
+            )
+        ]
+    return []
+
+
 def validate_artifact(
     artifact: Artifact,
     capabilities: frozenset[Capability] = frozenset(),
@@ -226,14 +245,8 @@ def validate_artifact(
     бэкенд без `Capability.ARTIFACTS` запрещена: иначе артефакт «есть» у
     клиента и «нет» в хранилище.
     """
-    if Capability.ARTIFACTS not in capabilities:
-        return [
-            DomainError(
-                code=ErrorCode.UNSUPPORTED_ARTIFACT,
-                detail="backend does not support artifacts",
-            )
-        ]
-    return []
+    del artifact  # хэш и размер уже проверены DTO
+    return validate_artifact_capability(capabilities)
 
 
 def validate_query(

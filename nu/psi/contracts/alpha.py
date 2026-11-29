@@ -5,6 +5,7 @@
 
 from nu.alpha.public import Artifact as Artifact
 from nu.alpha.public import ArtifactRef as ArtifactRef
+from nu.alpha.public import ArtifactWrite as ArtifactWrite
 from nu.alpha.public import AxisDefinition as AxisDefinition
 from nu.alpha.public import AxisKind as AxisKind
 from nu.alpha.public import Capability as Capability
@@ -35,6 +36,7 @@ from nu.alpha.public import make_artifact as make_artifact
 __all__ = [
     "Artifact",
     "ArtifactRef",
+    "ArtifactWrite",
     "AxisDefinition",
     "AxisKind",
     "Capability",

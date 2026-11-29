@@ -6,6 +6,7 @@
 """
 
 from nu.alpha.public.artifacts import Artifact as Artifact
+from nu.alpha.public.artifacts import ArtifactWrite as ArtifactWrite
 from nu.alpha.public.artifacts import content_hash_of as content_hash_of
 from nu.alpha.public.artifacts import make_artifact as make_artifact
 from nu.alpha.public.axes import AxisDefinition as AxisDefinition
@@ -37,6 +38,7 @@ from nu.alpha.public.schema import StorageSchema as StorageSchema
 __all__ = [
     "Artifact",
     "ArtifactRef",
+    "ArtifactWrite",
     "AxisDefinition",
     "AxisKind",
     "Capability",

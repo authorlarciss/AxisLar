@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 
 from nu.psi import build_core
 from nu.psi.contracts.alpha import (
+    Artifact,
+    ArtifactRef,
     AxisDefinition,
     AxisKind,
     CategoricalValue,
@@ -88,3 +92,34 @@ async def test_core_write_and_read_paths() -> None:
 
     result = await core.query(Query())
     assert result.ids == (EntityId("e-1"),)
+
+
+async def test_core_streams_artifacts_without_buffering_contract() -> None:
+    """ADR-0027: фасад отдаёт поток и результат записи, а не исключения."""
+    core = build_core()
+    payload = b"core-stream-bytes"
+
+    written = await core.put_artifact_stream(BytesIO(payload), "text/plain", size=len(payload))
+    assert written.errors == () and written.ref is not None
+    assert written.ref == ArtifactRef(
+        content_hash=written.ref.content_hash, media_type="text/plain", size=len(payload)
+    )
+
+    stream = await core.open_artifact(written.ref.content_hash)
+    assert stream is not None
+    try:
+        assert stream.read() == payload
+    finally:
+        stream.close()
+
+    assert await core.get_artifact(written.ref.content_hash) == Artifact(
+        content_hash=written.ref.content_hash, media_type="text/plain", data=payload
+    )
+
+
+async def test_core_stream_size_mismatch_is_a_value() -> None:
+    core = build_core()
+    written = await core.put_artifact_stream(BytesIO(b"abc"), "text/plain", size=99)
+    assert written.ref is None
+    assert {error.code for error in written.errors} == {ErrorCode.ARTIFACT_SIZE_MISMATCH}
+    assert await core.open_artifact("f" * 64) is None

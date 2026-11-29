@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Sequence
+from typing import BinaryIO
 
 from nu.psi.contracts.alpha import (
     Artifact,
     ArtifactRef,
+    ArtifactWrite,
     AxisDefinition,
     Capability,
     DomainError,
@@ -102,6 +104,32 @@ class IStorageEngine(ABC):
         Повторная запись тех же байтов — успех без второй копии. Тот же
         адрес с другим `media_type` — `ArtifactMismatch`: два разных
         описания одних байтов хранилище не разгадывает.
+        """
+
+    @abstractmethod
+    async def put_artifact_stream(
+        self,
+        stream: BinaryIO,
+        media_type: str,
+        *,
+        size: int | None = None,
+    ) -> ArtifactWrite:
+        """Записать артефакт из потока, не поднимая байты в память (ADR-0027).
+
+        Хэш и размер считаются по мере чтения; `size`, если задан, —
+        ожидаемый размер: расхождение даёт `ARTIFACT_SIZE_MISMATCH` и ничего
+        не пишется. Дедупликация и проверка `media_type` — как у
+        `put_artifact`. Поток читается до конца и не закрывается движком:
+        владелец потока закрывает его сам.
+        """
+
+    @abstractmethod
+    async def open_artifact(self, content_hash: str) -> BinaryIO | None:
+        """Открыть байты артефакта потоком или `None`, если его нет (ADR-0027).
+
+        Владелец потока — вызывающий: он закрывает его сам. Для мелких
+        байтов удобнее `get_artifact`; для больших файлов поток — способ не
+        поднимать их в память.
         """
 
     @abstractmethod

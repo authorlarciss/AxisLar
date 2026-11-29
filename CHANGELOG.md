@@ -10,6 +10,31 @@ project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-29
+
+### Added
+
+- **Потоковые артефакты** (ADR-0027, контракт 7): в порт `IStorageEngine`
+  добавлены `put_artifact_stream(stream, media_type, size=...)` и
+  `open_artifact(content_hash)` — байты больше не обязаны проходить через
+  память целиком. Хэш и размер считаются по мере чтения; запись
+  дедуплицируется и идемпотентна, как `put_artifact`.
+- `ArtifactWrite` — результат потоковой записи: ссылка при успехе или
+  `DomainError`-ы при отказе (ошибки остаются значениями, DOMAIN §7).
+- `ErrorCode.ARTIFACT_SIZE_MISMATCH` — ожидаемый размер потока не совпал с
+  фактическим; ничего не пишется.
+- `validate_artifact_capability` — проверка `Capability.ARTIFACTS` до чтения
+  байтов (вынесена из `validate_artifact`).
+- `Core.put_artifact_stream`/`Core.open_artifact`, контрактный набор
+  проверяет потоковую запись, чтение, дедупликацию и отказы.
+
+### Changed
+
+- **`CONTRACT_VERSION = 7`**, `axislar-contract 7.0.0`, ядро объявляет
+  `axislar-contract>=7,<8`. Порт хранилища расширен ломающе: плагины и
+  продукт переходят на контракт 7.
+- `lambda/DOMAIN.md` §2 — инварианты A11–A12 (поток и ожидаемый размер).
+
 ## [0.15.0] - 2026-11-28
 
 ### Added

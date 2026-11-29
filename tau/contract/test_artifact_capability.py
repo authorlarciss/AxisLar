@@ -8,11 +8,13 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import BinaryIO
 
 from nu.iota.public.contract_kit import run_storage_contract
 from nu.psi.contracts.alpha import (
     Artifact,
     ArtifactRef,
+    ArtifactWrite,
     AxisDefinition,
     Capability,
     DomainError,
@@ -64,12 +66,22 @@ class NoArtifactsStore(IStorageEngine):
         return await self._inner.list_entities(include_deleted=include_deleted)
 
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
-        return [
-            DomainError(
-                code=ErrorCode.UNSUPPORTED_ARTIFACT,
-                detail="artifacts are not supported by this backend",
-            )
-        ]
+        del artifact
+        return _unsupported()
+
+    async def put_artifact_stream(
+        self,
+        stream: BinaryIO,
+        media_type: str,
+        *,
+        size: int | None = None,
+    ) -> ArtifactWrite:
+        del stream, media_type, size
+        return ArtifactWrite.failed(*_unsupported())
+
+    async def open_artifact(self, content_hash: str) -> BinaryIO | None:
+        del content_hash
+        return None
 
     async def get_artifact(self, content_hash: str) -> Artifact | None:
         return None
@@ -78,15 +90,20 @@ class NoArtifactsStore(IStorageEngine):
         return ()
 
     async def delete_artifact(self, content_hash: str) -> list[DomainError]:
-        return [
-            DomainError(
-                code=ErrorCode.UNSUPPORTED_ARTIFACT,
-                detail="artifacts are not supported by this backend",
-            )
-        ]
+        del content_hash
+        return _unsupported()
 
     def capabilities(self) -> frozenset[Capability]:
         return self._inner.capabilities() - {Capability.ARTIFACTS}
+
+
+def _unsupported() -> list[DomainError]:
+    return [
+        DomainError(
+            code=ErrorCode.UNSUPPORTED_ARTIFACT,
+            detail="artifacts are not supported by this backend",
+        )
+    ]
 
 
 async def test_backend_without_artifacts_passes_contract() -> None:

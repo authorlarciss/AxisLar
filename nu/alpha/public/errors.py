@@ -27,6 +27,7 @@ class ErrorCode(StrEnum):
     UNSUPPORTED_ARTIFACT = "unsupported_artifact"
     DANGLING_ARTIFACT = "dangling_artifact"
     ARTIFACT_MISMATCH = "artifact_mismatch"
+    ARTIFACT_SIZE_MISMATCH = "artifact_size_mismatch"
     ARTIFACT_IN_USE = "artifact_in_use"
     CONFLICT = "conflict"
     REFERENCE_IN_USE = "reference_in_use"

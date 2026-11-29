@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from io import BytesIO
 
 from nu.iota.public.ids import entity_id_for
 from nu.psi.contracts.alpha import (
@@ -42,6 +43,7 @@ from nu.psi.contracts.alpha import (
     ReferenceValue,
     ScalarDefinition,
     StorageSchema,
+    content_hash_of,
     make_artifact,
 )
 from nu.psi.contracts.beta import validate_entity
@@ -114,6 +116,7 @@ async def run_storage_contract(factory: _BACKEND, schema: StorageSchema | None =
     await _check_rejection(engine)
     await _check_tombstones(engine)
     await _check_artifacts(engine)
+    await _check_artifact_streams(engine)
     # Ревизии — последними: их объекты остаются в хранилище (удалять
     # нечего), и в файловом бэкенде они видны остальным проверкам.
     await _check_revisions(factory(schema))
@@ -390,6 +393,56 @@ async def _check_artifacts(engine: IStorageEngine) -> None:
         "unreferenced artifact must be deletable"
     )
     assert await engine.get_artifact(artifact.content_hash) is None, "deleted artifact must be gone"
+
+
+async def _check_artifact_streams(engine: IStorageEngine) -> None:
+    """Потоковая запись и чтение (ADR-0027): без загрузки в память у бэкенда."""
+    payload = b"streamed-artifact-bytes" * 500
+    content_hash = content_hash_of(payload)
+
+    if Capability.ARTIFACTS not in engine.capabilities():
+        refused = await engine.put_artifact_stream(BytesIO(payload), "application/octet-stream")
+        assert {error.code for error in refused.errors} == {ErrorCode.UNSUPPORTED_ARTIFACT}, (
+            "backend without ARTIFACTS must reject put_artifact_stream"
+        )
+        assert refused.ref is None, "refused stream must not produce a reference"
+        assert await engine.open_artifact(content_hash) is None, (
+            "backend without ARTIFACTS must not open artifacts"
+        )
+        return
+
+    written = await engine.put_artifact_stream(BytesIO(payload), "text/plain")
+    assert written.errors == (), f"put_artifact_stream failed: {written.errors}"
+    assert written.ref is not None and written.ok, "successful stream write must return a ref"
+    assert written.ref.content_hash == content_hash, "stream hash must be sha256 of its bytes"
+    assert written.ref.size == len(payload), "stream ref must report the real size"
+    assert await engine.list_artifacts() == (written.ref,), (
+        "streamed artifact must be listed exactly once"
+    )
+
+    stream = await engine.open_artifact(content_hash)
+    assert stream is not None, "open_artifact must return the stored bytes"
+    try:
+        assert stream.read() == payload, "open_artifact must return the original bytes"
+    finally:
+        stream.close()
+
+    again = await engine.put_artifact_stream(BytesIO(payload), "text/plain")
+    assert again.ref == written.ref, "stream write must be idempotent and deduplicated"
+
+    short = await engine.put_artifact_stream(BytesIO(payload), "text/plain", size=1)
+    assert {error.code for error in short.errors} == {ErrorCode.ARTIFACT_SIZE_MISMATCH}, (
+        "declared size different from the stream must be rejected"
+    )
+    assert short.ref is None, "rejected stream must not produce a reference"
+
+    wrong_type = await engine.put_artifact_stream(BytesIO(payload), "text/html")
+    assert {error.code for error in wrong_type.errors} == {ErrorCode.ARTIFACT_MISMATCH}, (
+        "same bytes with another media_type must be rejected for streams too"
+    )
+
+    assert await engine.delete_artifact(content_hash) == [], "unreferenced stream must be deletable"
+    assert await engine.open_artifact(content_hash) is None, "deleted stream must be gone"
 
 
 async def _check_tombstones(engine: IStorageEngine) -> None:

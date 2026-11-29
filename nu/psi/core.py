@@ -8,10 +8,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import BinaryIO
 
 from nu.psi.contracts.alpha import (
     Artifact,
     ArtifactRef,
+    ArtifactWrite,
     AxisDefinition,
     Capability,
     DomainError,
@@ -55,6 +57,18 @@ class Core:
 
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
         return await self.storage.put_artifact(artifact)
+
+    async def put_artifact_stream(
+        self,
+        stream: BinaryIO,
+        media_type: str,
+        *,
+        size: int | None = None,
+    ) -> ArtifactWrite:
+        return await self.storage.put_artifact_stream(stream, media_type, size=size)
+
+    async def open_artifact(self, content_hash: str) -> BinaryIO | None:
+        return await self.storage.open_artifact(content_hash)
 
     async def get_artifact(self, content_hash: str) -> Artifact | None:
         return await self.storage.get_artifact(content_hash)

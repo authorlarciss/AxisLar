@@ -6,13 +6,17 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
+from io import BytesIO
+from typing import BinaryIO
 
 from nu.delta.public.errors import StorageQueryError
 from nu.delta.public.interfaces import IReferenceIndex, IStorageEngine
 from nu.psi.contracts.alpha import (
     Artifact,
     ArtifactRef,
+    ArtifactWrite,
     AxisDefinition,
     AxisKind,
     Capability,
@@ -32,11 +36,16 @@ from nu.psi.contracts.alpha import (
 )
 from nu.psi.contracts.beta import (
     validate_artifact,
+    validate_artifact_capability,
     validate_axis,
     validate_entity,
     validate_query,
     validate_scalar,
 )
+
+#: Размер куска при потоковой записи (ADR-0027): 1 МиБ — компромисс между
+#: числом вызовов и пиковым потреблением памяти.
+_STREAM_CHUNK = 1 << 20
 
 #: Всё, что умеет память: полный перебор всегда доступен, ссылки проверяемы.
 MEMORY_CAPABILITIES: frozenset[Capability] = frozenset(
@@ -236,19 +245,57 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
         if errors:
             return errors
 
-        stored = self._artifacts.get(artifact.content_hash)
-        if stored is not None and stored.media_type != artifact.media_type:
-            return [
-                DomainError(
-                    code=ErrorCode.ARTIFACT_MISMATCH,
-                    detail=(
-                        f"artifact {artifact.content_hash!r} is already stored as "
-                        f"{stored.media_type!r}, not {artifact.media_type!r}"
-                    ),
-                )
-            ]
+        mismatch = self._media_type_mismatch(artifact.content_hash, artifact.media_type)
+        if mismatch is not None:
+            return [mismatch]
         self._artifacts[artifact.content_hash] = artifact
         return []
+
+    async def put_artifact_stream(
+        self,
+        stream: BinaryIO,
+        media_type: str,
+        *,
+        size: int | None = None,
+    ) -> ArtifactWrite:
+        errors = validate_artifact_capability(self.capabilities())
+        if errors:
+            return ArtifactWrite.failed(*errors)
+
+        digest = hashlib.sha256()
+        chunks: list[bytes] = []
+        total = 0
+        while chunk := stream.read(_STREAM_CHUNK):
+            digest.update(chunk)
+            chunks.append(chunk)
+            total += len(chunk)
+
+        if size is not None and size != total:
+            return ArtifactWrite.failed(
+                DomainError(
+                    code=ErrorCode.ARTIFACT_SIZE_MISMATCH,
+                    detail=f"artifact stream is {total} bytes, expected {size}",
+                )
+            )
+
+        content_hash = digest.hexdigest()
+        mismatch = self._media_type_mismatch(content_hash, media_type)
+        if mismatch is not None:
+            return ArtifactWrite.failed(mismatch)
+
+        # Память — эталон, а не файловое хранилище: байты всё равно в ней.
+        self._artifacts[content_hash] = Artifact(
+            content_hash=content_hash, media_type=media_type, data=b"".join(chunks)
+        )
+        return ArtifactWrite.stored(
+            ArtifactRef(content_hash=content_hash, media_type=media_type, size=total)
+        )
+
+    async def open_artifact(self, content_hash: str) -> BinaryIO | None:
+        artifact = self._artifacts.get(content_hash)
+        if artifact is None:
+            return None
+        return BytesIO(artifact.data)
 
     async def get_artifact(self, content_hash: str) -> Artifact | None:
         return self._artifacts.get(content_hash)
@@ -261,6 +308,19 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
                 size=artifact.size,
             )
             for _, artifact in sorted(self._artifacts.items())
+        )
+
+    def _media_type_mismatch(self, content_hash: str, media_type: str) -> DomainError | None:
+        """Одни байты — одно описание: другой `media_type` не перезаписывает (ADR-0019)."""
+        stored = self._artifacts.get(content_hash)
+        if stored is None or stored.media_type == media_type:
+            return None
+        return DomainError(
+            code=ErrorCode.ARTIFACT_MISMATCH,
+            detail=(
+                f"artifact {content_hash!r} is already stored as "
+                f"{stored.media_type!r}, not {media_type!r}"
+            ),
         )
 
     async def delete_artifact(self, content_hash: str) -> list[DomainError]:
