@@ -18,10 +18,12 @@ reference-фасеты, кардинальность, выдачу и пагин
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from datetime import UTC, datetime
 from io import BytesIO
 
+from nu.iota.public.embeddings import EMBEDDING_ROLE, make_embedding_artifact, model_key
 from nu.iota.public.ids import entity_id_for
 from nu.psi.contracts.alpha import (
     Artifact,
@@ -37,6 +39,7 @@ from nu.psi.contracts.alpha import (
     Filter,
     MeasurableValue,
     Operator,
+    Provenance,
     Query,
     QueryResult,
     ReferenceLink,
@@ -50,6 +53,7 @@ from nu.psi.contracts.beta import validate_entity
 from nu.psi.contracts.delta import (
     IEntitySource,
     IReferenceIndex,
+    ISimilarityIndex,
     IStorageEngine,
     StorageQueryError,
 )
@@ -698,3 +702,161 @@ async def _check_reference_order(engine: IStorageEngine) -> None:
         ("links", "z"),
         ("mentions", "m"),
     ], f"order must be deterministic (axis, then id), got {links}"
+
+
+# --------------------------------------------------------------- близость
+
+#: Схема для контрактного набора близости: фильтр `where` по теме.
+SIMILARITY_CONTRACT_SCHEMA = StorageSchema(
+    axes=(AxisDefinition(name="theme", kind=AxisKind.CATEGORICAL, multi=True),),
+    scalars=(ScalarDefinition(name="title"),),
+)
+
+#: Провенанс тестовой модели: ключ `test-embedder@1.0`.
+_SIMILARITY_PROVENANCE = Provenance(
+    plugin="test-embedder", version="1.0", at=datetime(2026, 1, 1, tzinfo=UTC)
+)
+
+
+async def run_similarity_index_contract(
+    factory: _BACKEND, schema: StorageSchema | None = None
+) -> None:
+    """Прогнать контракт поиска по близости (ADR-0023) против фабрики.
+
+    Бэкенд обязан реализовать `ISimilarityIndex` и объявить
+    `Capability.SIMILARITY_SEARCH`. Бросает `AssertionError` с описанием
+    нарушения.
+    """
+    engine = factory(schema or SIMILARITY_CONTRACT_SCHEMA)
+    assert isinstance(engine, ISimilarityIndex), "backend must implement ISimilarityIndex"
+    assert Capability.SIMILARITY_SEARCH in engine.capabilities(), (
+        "backend must declare Capability.SIMILARITY_SEARCH"
+    )
+    model = model_key(_SIMILARITY_PROVENANCE)
+    assert model == "test-embedder@1.0"
+    assert await engine.similar_to([1.0, 0.0], model=model) == (), "empty store must have no hits"
+    await _check_similarity_ranking(engine, model)
+    await _check_similarity_filters(engine, model)
+    await _check_similarity_model_isolation(engine, model)
+    await _check_similarity_tombstone(engine, model)
+    await _check_similarity_ties(engine, model)
+    await _check_similarity_rejections(engine, model)
+
+
+async def _embed(
+    engine: IStorageEngine,
+    entity_id: str,
+    vector: tuple[float, ...],
+    model: Provenance,
+    **facets: object,
+) -> None:
+    """Объект с артефактом `embedding` и провенансом модели."""
+    artifact = make_embedding_artifact(vector)
+    errors = await engine.put_artifact(artifact)
+    assert errors == [], f"put_artifact of embedding failed: {errors}"
+    entity = _entity(entity_id, **facets)
+    reference = ArtifactRef(
+        content_hash=artifact.content_hash,
+        media_type=artifact.media_type,
+        size=artifact.size,
+        derived_by=model,
+    )
+    stored = entity.model_copy(update={"artifacts": {EMBEDDING_ROLE: reference}})
+    errors = await engine.upsert(stored)
+    assert errors == [], f"entity with embedding failed: {errors}"
+
+
+async def _check_similarity_ranking(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    provenance = _SIMILARITY_PROVENANCE
+    await _embed(engine, "sim-a", (1.0, 0.0), provenance)
+    await _embed(engine, "sim-c", (0.6, 0.8), provenance)
+    await _embed(engine, "sim-b", (0.0, 1.0), provenance)
+
+    hits = await engine.similar_to([1.0, 0.0], model=model)
+    assert [hit.id for hit in hits] == [EntityId("sim-a"), EntityId("sim-c"), EntityId("sim-b")], (
+        "hits must be ordered by descending cosine"
+    )
+    assert math.isclose(hits[0].score, 1.0, abs_tol=1e-6), "identical direction must score 1.0"
+    assert math.isclose(hits[2].score, 0.0, abs_tol=1e-6), "orthogonal vectors must score 0.0"
+
+    top = await engine.similar_to([1.0, 0.0], model=model, k=2)
+    assert [hit.id for hit in top] == [EntityId("sim-a"), EntityId("sim-c")], "k must truncate"
+
+
+async def _check_similarity_filters(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    provenance = _SIMILARITY_PROVENANCE
+    await _embed(
+        engine,
+        "sim-dark",
+        (0.9, 0.435),
+        provenance,
+        theme=({"kind": "categorical", "value": "noir"},),
+    )
+
+    where = Query(all=(Filter(axis="theme", op=Operator.CONTAINS, values=("noir",)),))
+    hits = await engine.similar_to([1.0, 0.0], model=model, where=where)
+    assert EntityId("sim-dark") in [hit.id for hit in hits], "where must not drop matching objects"
+    assert EntityId("sim-a") not in [hit.id for hit in hits], (
+        "where must filter candidates before comparison"
+    )
+
+    limited = await engine.similar_to([1.0, 0.0], model=model, min_score=0.95)
+    assert [hit.id for hit in limited] == [EntityId("sim-a")], "min_score must keep only close hits"
+
+
+async def _check_similarity_model_isolation(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    other = Provenance(plugin="test-embedder", version="2.0", at=datetime(2026, 1, 1, tzinfo=UTC))
+    await _embed(engine, "sim-other", (1.0, 0.0), other)
+
+    hits = await engine.similar_to([1.0, 0.0], model=model)
+    assert EntityId("sim-other") not in [hit.id for hit in hits], (
+        "vectors of another model must not be compared"
+    )
+    other_hits = await engine.similar_to([1.0, 0.0], model=model_key(other) or "")
+    assert [hit.id for hit in other_hits] == [EntityId("sim-other")], (
+        "each model is a separate space"
+    )
+
+
+async def _check_similarity_tombstone(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    stored = await engine.get(EntityId("sim-a"))
+    assert stored is not None
+    tombstone = stored.model_copy(update={"deleted_at": datetime.now(UTC)})
+    assert await engine.upsert(tombstone) == []
+
+    hits = await engine.similar_to([1.0, 0.0], model=model)
+    assert EntityId("sim-a") not in [hit.id for hit in hits], (
+        "tombstone must not be returned as a similar object"
+    )
+
+
+async def _check_similarity_ties(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    # Своя модель: в общем пространстве уже есть векторы с тем же скором.
+    ties = Provenance(plugin="tie-embedder", version="1", at=datetime(2026, 1, 1, tzinfo=UTC))
+    tie_model = model_key(ties) or ""
+    await _embed(engine, "tie-b", (0.0, 2.0), ties)
+    await _embed(engine, "tie-a", (0.0, 2.0), ties)
+
+    hits = await engine.similar_to([0.0, 1.0], model=tie_model, k=2)
+    assert [hit.id for hit in hits] == [EntityId("tie-a"), EntityId("tie-b")], (
+        "equal scores must be ordered by id for determinism"
+    )
+
+
+async def _check_similarity_rejections(engine: IStorageEngine, model: str) -> None:
+    assert isinstance(engine, ISimilarityIndex)
+    for bad_vector, bad_k, reason in (
+        ([1.0, 0.0], 0, "k=0"),
+        ([1.0, 0.0, 0.0], 10, "dimension mismatch"),
+        ([0.0, 0.0], 10, "zero vector"),
+    ):
+        try:
+            await engine.similar_to(bad_vector, model=model, k=bad_k)
+        except ValueError:
+            continue
+        raise AssertionError(f"similar_to must reject {reason}")

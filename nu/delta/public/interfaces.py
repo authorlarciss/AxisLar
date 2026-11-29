@@ -25,6 +25,7 @@ from nu.psi.contracts.alpha import (
     QueryResult,
     ReferenceLink,
     ScalarDefinition,
+    SimilarHit,
     StorageSchema,
 )
 
@@ -195,6 +196,39 @@ class IReferenceIndex(ABC):
         """
 
 
+class ISimilarityIndex(ABC):
+    """Поиск по близости — отдельный порт, а не оператор `Query` (ADR-0023).
+
+    Бэкенд может хранить объекты, но не уметь близость, и наоборот: наличие
+    `Capability.SIMILARITY_SEARCH` — состояние, а не ошибка. Кандидаты — это
+    объекты с артефактом роли `embedding`, у которых ключ модели
+    (`model_key(derived_by)`) совпадает с запрошенным.
+
+    Сначала выполняется точный фильтр `where`, затем kNN внутри результата.
+    `Query` не меняется: близость не фильтр и не имеет `total`.
+    """
+
+    @abstractmethod
+    async def similar_to(
+        self,
+        vector: Sequence[float],
+        *,
+        model: str,
+        k: int = 10,
+        min_score: float | None = None,
+        where: Query | None = None,
+    ) -> tuple[SimilarHit, ...]:
+        """`k` ближайших объектов в пространстве модели `model`.
+
+        `model` — ключ `plugin@version` (см. `model_key`): векторы разных
+        моделей не сравниваются. Порядок — по убыванию скора, при равных
+        скорах по `id` (детерминированность). `where` фильтрует кандидатов
+        до сравнения; его `limit`/`offset` игнорируются. Скор — косинус в
+        `[-1, 1]`. Размерность запроса обязана совпадать с размерностью
+        кандидатов, иначе `ValueError`: это порча данных, а не пустая выдача.
+        """
+
+
 class IEntitySource(ABC):
     """Источник объектов: внешние данные, приведённые к модели ядра.
 
@@ -216,4 +250,4 @@ class IEntitySource(ABC):
         """Отдать объекты источника. Повторный вызов даёт тот же набор `id`."""
 
 
-__all__ = ["IEntitySource", "IReferenceIndex", "IStorageEngine"]
+__all__ = ["IEntitySource", "IReferenceIndex", "ISimilarityIndex", "IStorageEngine"]

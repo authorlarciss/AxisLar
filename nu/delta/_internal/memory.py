@@ -12,7 +12,7 @@ from io import BytesIO
 from typing import BinaryIO
 
 from nu.delta.public.errors import StorageQueryError
-from nu.delta.public.interfaces import IReferenceIndex, IStorageEngine
+from nu.delta.public.interfaces import IReferenceIndex, ISimilarityIndex, IStorageEngine
 from nu.psi.contracts.alpha import (
     Artifact,
     ArtifactRef,
@@ -32,6 +32,7 @@ from nu.psi.contracts.alpha import (
     ReferenceLink,
     ReferenceValue,
     ScalarDefinition,
+    SimilarHit,
     StorageSchema,
 )
 from nu.psi.contracts.beta import (
@@ -42,6 +43,7 @@ from nu.psi.contracts.beta import (
     validate_query,
     validate_scalar,
 )
+from nu.psi.contracts.iota import EMBEDDING_ROLE, cosine_similarity, decode_embedding, model_key
 
 #: Размер куска при потоковой записи (ADR-0027): 1 МиБ — компромисс между
 #: числом вызовов и пиковым потреблением памяти.
@@ -59,11 +61,12 @@ MEMORY_CAPABILITIES: frozenset[Capability] = frozenset(
         Capability.DYNAMIC_AXES,
         Capability.ARTIFACTS,
         Capability.TRAVERSE_REFERENCES,
+        Capability.SIMILARITY_SEARCH,
     }
 )
 
 
-class MemoryStorage(IStorageEngine, IReferenceIndex):
+class MemoryStorage(IStorageEngine, IReferenceIndex, ISimilarityIndex):
     """Хранилище в оперативной памяти.
 
     Разреженность честная: отсутствующая ось не материализуется ни во что
@@ -144,6 +147,45 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
             stamped = entity.model_copy(update={"rev": (stored.rev + 1) if stored else 1})
             self._index(previous=stored, current=stamped)
         return []
+
+    # -------------------------------------------------------------- близость
+
+    async def similar_to(
+        self,
+        vector: Sequence[float],
+        *,
+        model: str,
+        k: int = 10,
+        min_score: float | None = None,
+        where: Query | None = None,
+    ) -> tuple[SimilarHit, ...]:
+        """Перебор по объектам с артефактом `embedding` (ADR-0023)."""
+        if k < 1:
+            raise ValueError("k must be at least 1")
+
+        allowed: set[EntityId] | None = None
+        if where is not None:
+            filtered = await self.query(where.model_copy(update={"limit": None, "offset": 0}))
+            allowed = set(filtered.ids)
+
+        hits: list[SimilarHit] = []
+        for entity_id in sorted(self._entities):
+            entity = self._entities[entity_id]
+            if not _visible(entity) or (allowed is not None and entity.id not in allowed):
+                continue
+            reference = entity.artifacts.get(EMBEDDING_ROLE)
+            if reference is None or model_key(reference.derived_by) != model:
+                continue
+            artifact = self._artifacts.get(reference.content_hash)
+            if artifact is None:  # принятый без байтов (ADR-0028)
+                continue
+            score = cosine_similarity(vector, decode_embedding(artifact.data))
+            if min_score is not None and score < min_score:
+                continue
+            hits.append(SimilarHit(id=entity.id, score=score))
+
+        hits.sort(key=lambda hit: (-hit.score, str(hit.id)))
+        return tuple(hits[:k])
 
     # ------------------------------------------------------ обратные ссылки
 

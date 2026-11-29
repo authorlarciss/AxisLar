@@ -29,6 +29,7 @@ from nu.alpha.public import QueryResult as QueryResult
 from nu.alpha.public import ReferenceLink as ReferenceLink
 from nu.alpha.public import ReferenceValue as ReferenceValue
 from nu.alpha.public import ScalarDefinition as ScalarDefinition
+from nu.alpha.public import SimilarHit as SimilarHit
 from nu.alpha.public import StorageSchema as StorageSchema
 from nu.alpha.public import content_hash_of as content_hash_of
 from nu.alpha.public import make_artifact as make_artifact
@@ -62,5 +63,6 @@ __all__ = [
     "ReferenceLink",
     "ReferenceValue",
     "ScalarDefinition",
+    "SimilarHit",
     "StorageSchema",
 ]

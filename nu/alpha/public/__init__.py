@@ -34,6 +34,7 @@ from nu.alpha.public.query import Operator as Operator
 from nu.alpha.public.query import Query as Query
 from nu.alpha.public.query import QueryResult as QueryResult
 from nu.alpha.public.schema import StorageSchema as StorageSchema
+from nu.alpha.public.similarity import SimilarHit as SimilarHit
 
 __all__ = [
     "Artifact",
@@ -64,5 +65,6 @@ __all__ = [
     "ReferenceLink",
     "ReferenceValue",
     "ScalarDefinition",
+    "SimilarHit",
     "StorageSchema",
 ]

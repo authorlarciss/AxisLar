@@ -10,6 +10,28 @@ project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-29
+
+### Added
+
+- **Поиск по близости** (ADR-0023/0029, контракт 7.2): порт
+  `ISimilarityIndex.similar_to(vector, model, k, min_score, where)`,
+  DTO `SimilarHit(id, score)`, `Capability.SIMILARITY_SEARCH`. Близость —
+  отдельная операция, `Query` не меняется.
+- **Формат эмбеддинга** в `nu.iota.public.embeddings`: `float32` LE без
+  заголовка (`application/vnd.axislar.embedding+float32`), роль
+  `embedding`, ключ модели `plugin@version` (`model_key`), `encode_embedding`,
+  `decode_embedding`, `make_embedding_artifact`, `cosine_similarity`.
+- `run_similarity_index_contract` — контрактный набор для бэкендов:
+  порядок, `k`, `min_score`, `where`, изоляция моделей, tombstone,
+  равенство скоров, отказ на размерность/нулевой вектор.
+- `MemoryStorage` реализует порт перебором: эталон и малые хранилища.
+
+### Changed
+
+- `axislar-contract 7.2.0` (аддитивное расширение в пределах контракта 7).
+- `lambda/DOMAIN.md` §3.1а — инварианты близости S1–S5.
+
 ## [0.16.1] - 2026-11-29
 
 ### Added

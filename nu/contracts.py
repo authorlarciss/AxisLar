@@ -38,6 +38,7 @@ from nu.psi.contracts.alpha import QueryResult as QueryResult
 from nu.psi.contracts.alpha import ReferenceLink as ReferenceLink
 from nu.psi.contracts.alpha import ReferenceValue as ReferenceValue
 from nu.psi.contracts.alpha import ScalarDefinition as ScalarDefinition
+from nu.psi.contracts.alpha import SimilarHit as SimilarHit
 from nu.psi.contracts.alpha import StorageSchema as StorageSchema
 from nu.psi.contracts.alpha import content_hash_of as content_hash_of
 from nu.psi.contracts.alpha import make_artifact as make_artifact
@@ -64,12 +65,22 @@ from nu.psi.contracts.beta import validate_query as validate_query
 from nu.psi.contracts.beta import validate_scalar as validate_scalar
 from nu.psi.contracts.delta import IEntitySource as IEntitySource
 from nu.psi.contracts.delta import IReferenceIndex as IReferenceIndex
+from nu.psi.contracts.delta import ISimilarityIndex as ISimilarityIndex
 from nu.psi.contracts.delta import IStorageEngine as IStorageEngine
 from nu.psi.contracts.delta import StorageQueryError as StorageQueryError
+from nu.psi.contracts.iota import ELEMENT_SIZE as ELEMENT_SIZE
+from nu.psi.contracts.iota import EMBEDDING_MEDIA_TYPE as EMBEDDING_MEDIA_TYPE
+from nu.psi.contracts.iota import EMBEDDING_ROLE as EMBEDDING_ROLE
+from nu.psi.contracts.iota import cosine_similarity as cosine_similarity
+from nu.psi.contracts.iota import decode_embedding as decode_embedding
+from nu.psi.contracts.iota import encode_embedding as encode_embedding
 from nu.psi.contracts.iota import entity_id_for as entity_id_for
+from nu.psi.contracts.iota import make_embedding_artifact as make_embedding_artifact
+from nu.psi.contracts.iota import model_key as model_key
 from nu.psi.contracts.iota import (
     run_reference_index_contract as run_reference_index_contract,
 )
+from nu.psi.contracts.iota import run_similarity_index_contract as run_similarity_index_contract
 from nu.psi.contracts.iota import run_source_contract as run_source_contract
 from nu.psi.contracts.iota import run_source_sync_contract as run_source_sync_contract
 from nu.psi.contracts.iota import run_storage_contract as run_storage_contract
@@ -101,6 +112,7 @@ __all__ = [
     "Filter",
     "IEntitySource",
     "IReferenceIndex",
+    "ISimilarityIndex",
     "IStorageEngine",
     "MeasurableValue",
     "Operator",
@@ -123,6 +135,15 @@ __all__ = [
     "build_core",
     "entity_id_for",
     "run_reference_index_contract",
+    "ELEMENT_SIZE",
+    "EMBEDDING_MEDIA_TYPE",
+    "EMBEDDING_ROLE",
+    "cosine_similarity",
+    "decode_embedding",
+    "encode_embedding",
+    "make_embedding_artifact",
+    "model_key",
+    "run_similarity_index_contract",
     "run_source_contract",
     "run_source_sync_contract",
     "run_storage_contract",

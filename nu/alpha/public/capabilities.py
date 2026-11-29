@@ -28,6 +28,7 @@ class Capability(StrEnum):
     DYNAMIC_AXES = "dynamic_axes"
     ARTIFACTS = "artifacts"
     TRAVERSE_REFERENCES = "traverse_references"
+    SIMILARITY_SEARCH = "similarity_search"
 
 
 __all__ = ["Capability"]
