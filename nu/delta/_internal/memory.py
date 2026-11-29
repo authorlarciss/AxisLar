@@ -75,6 +75,8 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
         self._schema = schema or StorageSchema()
         self._entities: dict[EntityId, Entity] = {}
         self._artifacts: dict[str, Artifact] = {}
+        #: Артефакты, чьи байты лежат вне движка (ADR-0028).
+        self._adopted: dict[str, ArtifactRef] = {}
         #: Обратный индекс: цель -> ось -> источники (ADR-0021).
         self._incoming: dict[EntityId, dict[str, set[EntityId]]] = {}
 
@@ -107,7 +109,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
             self._schema,
             stamped,
             known_ids={*self._entities, stamped.id},
-            known_artifacts={*self._artifacts},
+            known_artifacts={*self._artifacts, *self._adopted},
             capabilities=self.capabilities(),
         )
         if not errors:
@@ -131,7 +133,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
                     self._schema,
                     entity,
                     known_ids=known_ids,
-                    known_artifacts={*self._artifacts},
+                    known_artifacts={*self._artifacts, *self._adopted},
                     capabilities=self.capabilities(),
                 )
             )
@@ -249,6 +251,18 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
         if mismatch is not None:
             return [mismatch]
         self._artifacts[artifact.content_hash] = artifact
+        self._adopted.pop(artifact.content_hash, None)
+        return []
+
+    async def adopt_artifact(self, reference: ArtifactRef) -> list[DomainError]:
+        errors = validate_artifact_capability(self.capabilities())
+        if errors:
+            return errors
+        mismatch = self._media_type_mismatch(reference.content_hash, reference.media_type)
+        if mismatch is not None:
+            return [mismatch]
+        if reference.content_hash not in self._artifacts:
+            self._adopted[reference.content_hash] = reference
         return []
 
     async def put_artifact_stream(
@@ -287,6 +301,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
         self._artifacts[content_hash] = Artifact(
             content_hash=content_hash, media_type=media_type, data=b"".join(chunks)
         )
+        self._adopted.pop(content_hash, None)
         return ArtifactWrite.stored(
             ArtifactRef(content_hash=content_hash, media_type=media_type, size=total)
         )
@@ -301,14 +316,16 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
         return self._artifacts.get(content_hash)
 
     async def list_artifacts(self) -> tuple[ArtifactRef, ...]:
-        return tuple(
-            ArtifactRef(
+        merged = {
+            content_hash: ArtifactRef(
                 content_hash=artifact.content_hash,
                 media_type=artifact.media_type,
                 size=artifact.size,
             )
-            for _, artifact in sorted(self._artifacts.items())
-        )
+            for content_hash, artifact in self._artifacts.items()
+        }
+        merged.update(self._adopted)
+        return tuple(merged[key] for key in sorted(merged))
 
     def _media_type_mismatch(self, content_hash: str, media_type: str) -> DomainError | None:
         """Одни байты — одно описание: другой `media_type` не перезаписывает (ADR-0019)."""
@@ -341,6 +358,7 @@ class MemoryStorage(IStorageEngine, IReferenceIndex):
                 )
             ]
         self._artifacts.pop(content_hash, None)
+        self._adopted.pop(content_hash, None)
         return []
 
     def capabilities(self) -> frozenset[Capability]:

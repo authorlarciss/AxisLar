@@ -409,6 +409,10 @@ async def _check_artifact_streams(engine: IStorageEngine) -> None:
         assert await engine.open_artifact(content_hash) is None, (
             "backend without ARTIFACTS must not open artifacts"
         )
+        adopted = ArtifactRef(content_hash=content_hash, media_type="text/plain", size=len(payload))
+        assert {error.code for error in await engine.adopt_artifact(adopted)} == {
+            ErrorCode.UNSUPPORTED_ARTIFACT
+        }, "backend without ARTIFACTS must reject adopt_artifact"
         return
 
     written = await engine.put_artifact_stream(BytesIO(payload), "text/plain")
@@ -443,6 +447,34 @@ async def _check_artifact_streams(engine: IStorageEngine) -> None:
 
     assert await engine.delete_artifact(content_hash) == [], "unreferenced stream must be deletable"
     assert await engine.open_artifact(content_hash) is None, "deleted stream must be gone"
+
+    # Каталог без байтов (ADR-0028): обёртка объявляет артефакт, байты — вне движка.
+    adopted_bytes = b"adopted-artifact-bytes"
+    adopted = ArtifactRef(
+        content_hash=content_hash_of(adopted_bytes),
+        media_type="text/plain",
+        size=len(adopted_bytes),
+    )
+    assert await engine.adopt_artifact(adopted) == [], "adopt_artifact must accept metadata"
+    assert adopted in await engine.list_artifacts(), "adopted artifact must be listed"
+    assert await engine.get_artifact(adopted.content_hash) is None, (
+        "adopted artifact has no bytes inside the engine"
+    )
+    assert await engine.open_artifact(adopted.content_hash) is None, (
+        "adopted artifact has no stream inside the engine"
+    )
+
+    holder = Entity(id=EntityId("adopt-1"), kind="edit", artifacts={"preview": adopted})
+    assert await engine.upsert(holder) == [], "adopted artifact must satisfy reference checks"
+    in_use = await engine.delete_artifact(adopted.content_hash)
+    assert {error.code for error in in_use} == {ErrorCode.ARTIFACT_IN_USE}, (
+        "adopted artifact referenced by an object must not be deleted"
+    )
+    assert await engine.upsert(holder.model_copy(update={"artifacts": {}})) == []
+    assert await engine.delete_artifact(adopted.content_hash) == [], (
+        "unreferenced adopted artifact must be deletable"
+    )
+    assert adopted not in await engine.list_artifacts(), "deleted adopted artifact must be gone"
 
 
 async def _check_tombstones(engine: IStorageEngine) -> None:

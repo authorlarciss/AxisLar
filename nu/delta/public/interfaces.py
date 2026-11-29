@@ -107,6 +107,17 @@ class IStorageEngine(ABC):
         """
 
     @abstractmethod
+    async def adopt_artifact(self, reference: ArtifactRef) -> list[DomainError]:
+        """Внести артефакт в каталог, не принимая байты (ADR-0028).
+
+        Нужно обёрткам, которые держат байты отдельно от каталога
+        (JSON-документ плюс файлы): после вызова ссылки на артефакт валидны
+        и `list_artifacts` его показывает, а `get_artifact`/`open_artifact`
+        возвращают `None` — байтами движок не владеет. `media_type` уже
+        занятого адреса не перезаписывается (`ArtifactMismatch`).
+        """
+
+    @abstractmethod
     async def put_artifact_stream(
         self,
         stream: BinaryIO,

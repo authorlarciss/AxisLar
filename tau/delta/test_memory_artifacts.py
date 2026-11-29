@@ -171,3 +171,35 @@ async def test_stream_media_type_mismatch_is_rejected() -> None:
 async def test_open_artifact_missing_returns_none() -> None:
     store = engine()
     assert await store.open_artifact("f" * 64) is None
+
+
+async def test_adopted_artifact_is_known_without_bytes() -> None:
+    """ADR-0028: обёртка объявляет артефакт, байтами движок не владеет."""
+    store = engine()
+    adopted = ArtifactRef(content_hash=content_hash_of(b"outside"), media_type="text/plain", size=7)
+    assert await store.adopt_artifact(adopted) == []
+    assert await store.list_artifacts() == (adopted,)
+    assert await store.get_artifact(adopted.content_hash) is None
+    assert await store.open_artifact(adopted.content_hash) is None
+
+    entity = Entity(id=EntityId("e-1"), kind="edit", artifacts={"preview": adopted})
+    assert await store.upsert(entity) == [], "ссылка на принятый артефакт валидна"
+
+    errors = await store.delete_artifact(adopted.content_hash)
+    assert {error.code for error in errors} == {ErrorCode.ARTIFACT_IN_USE}
+
+
+async def test_adopted_artifact_is_replaced_by_real_bytes() -> None:
+    store = engine()
+    payload = b"later-bytes"
+    adopted = ArtifactRef(
+        content_hash=content_hash_of(payload), media_type="text/plain", size=len(payload)
+    )
+    await store.adopt_artifact(adopted)
+
+    written = await store.put_artifact_stream(BytesIO(payload), "text/plain")
+    assert written.ref == adopted
+    assert await store.get_artifact(adopted.content_hash) == make_artifact(payload, "text/plain")
+
+    assert await store.delete_artifact(adopted.content_hash) == []
+    assert await store.list_artifacts() == ()

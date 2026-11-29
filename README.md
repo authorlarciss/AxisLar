@@ -115,9 +115,10 @@ pip install axislar_core-0.12.1-py3-none-any.whl
 
 ## Статус
 
-`0.16.0` (контракт 7) — ядро. Модель и проверки, порт хранилища
+`0.16.1` (контракт 7) — ядро. Модель и проверки, порт хранилища
 (tombstone-семантика, артефакты по хэшу, потоковая запись и чтение
-`put_artifact_stream`/`open_artifact`), порт источника, семантика
+`put_artifact_stream`/`open_artifact`, каталог без байтов `adopt_artifact`),
+порт источника, семантика
 синхронизации (`plan_sync`: create/update/move/tombstone/resurrect),
 провенанс фасетов, переиспользование производных фактов по `content_hash`,
 два контрактных набора (`run_storage_contract`, `run_source_sync_contract`),

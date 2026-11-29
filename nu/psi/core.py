@@ -58,6 +58,9 @@ class Core:
     async def put_artifact(self, artifact: Artifact) -> list[DomainError]:
         return await self.storage.put_artifact(artifact)
 
+    async def adopt_artifact(self, reference: ArtifactRef) -> list[DomainError]:
+        return await self.storage.adopt_artifact(reference)
+
     async def put_artifact_stream(
         self,
         stream: BinaryIO,

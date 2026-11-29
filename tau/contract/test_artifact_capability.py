@@ -69,6 +69,10 @@ class NoArtifactsStore(IStorageEngine):
         del artifact
         return _unsupported()
 
+    async def adopt_artifact(self, reference: ArtifactRef) -> list[DomainError]:
+        del reference
+        return _unsupported()
+
     async def put_artifact_stream(
         self,
         stream: BinaryIO,
