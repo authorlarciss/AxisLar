@@ -137,9 +137,24 @@ jobs:
           for file in dist/*; do
             project=$(basename "$file" | cut -d- -f1 | tr '_' '-')
             version=$(basename "$file" | cut -d- -f2)
-            if curl -fsS -o /dev/null "https://pypi.org/pypi/$project/$version/json"; then
+            published=no
+            for attempt in 1 2 3 4 5; do
+              if curl -fsS -o /dev/null "https://pypi.org/pypi/$project/$version/json"; then
+                published=yes
+                break
+              fi
+              sleep $((attempt * 3))
+            done
+            if [ "$published" = yes ]; then
               echo "skip: $project $version уже в индексе"
               continue
             fi
-            uv publish --trusted-publishing always "$file"
+            # Повторная публикация того же файла — не ошибка: релиз идемпотентен.
+            if ! uv publish --trusted-publishing always "$file" 2>&1 | tee /tmp/publish.log; then
+              if grep -q "File already exists" /tmp/publish.log; then
+                echo "skip: файл уже существует"
+                continue
+              fi
+              exit 1
+            fi
           done
