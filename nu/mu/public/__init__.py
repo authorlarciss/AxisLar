@@ -2,7 +2,7 @@
 
 from axislar_contract import CONTRACT_VERSION as CONTRACT_VERSION
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"
 
 #: Версия экспортируемого контракта: источник истины — дистрибутив
 #: `axislar-contract` (ADR-0022), здесь она реэкспортируется для клиентов.

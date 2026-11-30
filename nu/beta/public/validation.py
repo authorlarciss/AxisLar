@@ -57,7 +57,14 @@ KIND_CAPABILITY: dict[AxisKind, Capability] = {
     AxisKind.CATEGORICAL: Capability.QUERY_CATEGORICAL,
     AxisKind.MEASURABLE: Capability.QUERY_MEASURABLE,
     AxisKind.REFERENCE: Capability.QUERY_REFERENCE,
+    # Дата сравнивается и фильтруется диапазоном как число (ADR-0044).
+    AxisKind.DATE: Capability.QUERY_MEASURABLE,
+    # Текст фильтруется вхождением/равенством (порядок — флаг оси).
+    AxisKind.TEXT: Capability.QUERY_CATEGORICAL,
 }
+
+#: Оси с числовым порядком: диапазоны и сравнения (ADR-0044).
+ORDERED_KINDS = frozenset({AxisKind.MEASURABLE, AxisKind.DATE})
 
 
 def validate_axis(schema: StorageSchema, axis: AxisDefinition) -> list[DomainError]:
@@ -307,15 +314,15 @@ def _check_condition(
             )
         ]
 
-    if condition.op in NUMERIC_OPERATORS and axis.kind is not AxisKind.MEASURABLE:
+    if condition.op in NUMERIC_OPERATORS and axis.kind not in ORDERED_KINDS:
         errors.append(
             DomainError(
                 code=ErrorCode.TYPE_MISMATCH,
-                detail=f"operator {condition.op.value!r} requires a measurable axis",
+                detail=f"operator {condition.op.value!r} requires a measurable or date axis",
                 axis=axis.name,
             )
         )
-    elif condition.op in SET_OPERATORS and axis.kind is AxisKind.MEASURABLE:
+    elif condition.op in SET_OPERATORS and axis.kind in {AxisKind.MEASURABLE}:
         errors.append(
             DomainError(
                 code=ErrorCode.TYPE_MISMATCH,

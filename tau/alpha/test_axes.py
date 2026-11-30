@@ -119,3 +119,31 @@ def test_with_scalar_rejects_duplicates_and_axes() -> None:
     with_scalar = schema.with_scalar(ScalarDefinition(name="title"))
     with pytest.raises(ValueError, match="already exists"):
         with_scalar.with_scalar(ScalarDefinition(name="title"))
+
+
+def test_date_and_text_kinds() -> None:
+    from nu.psi.contracts.alpha import AxisDefinition, AxisKind
+
+    date_axis = AxisDefinition(name="created", kind=AxisKind.DATE)
+    assert date_axis.sortable is False and date_axis.searchable is False
+
+    text_axis = AxisDefinition(name="name", kind=AxisKind.TEXT, sortable=True, searchable=True)
+    assert text_axis.sortable and text_axis.searchable
+
+
+def test_sortable_only_for_text() -> None:
+    import pytest
+
+    from nu.psi.contracts.alpha import AxisDefinition, AxisKind
+
+    with pytest.raises(ValueError, match="only allowed for text"):
+        AxisDefinition(name="x", kind=AxisKind.DATE, sortable=True)
+    with pytest.raises(ValueError, match="only allowed for text"):
+        AxisDefinition(name="y", kind=AxisKind.CATEGORICAL, searchable=True)
+
+
+def test_text_and_date_values() -> None:
+    from nu.psi.contracts.alpha import DateValue, TextValue
+
+    assert DateValue(value=1735689600.0).kind == "date"
+    assert TextValue(value="Berserk").value == "Berserk"

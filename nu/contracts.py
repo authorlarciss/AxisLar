@@ -20,6 +20,7 @@ from nu.psi.contracts.alpha import AxisKind as AxisKind
 from nu.psi.contracts.alpha import Capability as Capability
 from nu.psi.contracts.alpha import CategoricalValue as CategoricalValue
 from nu.psi.contracts.alpha import ClientProfile as ClientProfile
+from nu.psi.contracts.alpha import DateValue as DateValue
 from nu.psi.contracts.alpha import DomainError as DomainError
 from nu.psi.contracts.alpha import Entity as Entity
 from nu.psi.contracts.alpha import EntityId as EntityId
@@ -40,6 +41,7 @@ from nu.psi.contracts.alpha import ReferenceValue as ReferenceValue
 from nu.psi.contracts.alpha import ScalarDefinition as ScalarDefinition
 from nu.psi.contracts.alpha import SimilarHit as SimilarHit
 from nu.psi.contracts.alpha import StorageSchema as StorageSchema
+from nu.psi.contracts.alpha import TextValue as TextValue
 from nu.psi.contracts.alpha import content_hash_of as content_hash_of
 from nu.psi.contracts.alpha import make_artifact as make_artifact
 from nu.psi.contracts.beta import ActionKind as ActionKind
@@ -161,4 +163,6 @@ __all__ = [
     "validate_entity",
     "validate_query",
     "validate_scalar",
+    "DateValue",
+    "TextValue",
 ]

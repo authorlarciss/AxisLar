@@ -20,6 +20,7 @@ from nu.psi.contracts.alpha import (
     AxisDefinition,
     AxisKind,
     Capability,
+    DateValue,
     DomainError,
     Entity,
     EntityId,
@@ -34,6 +35,7 @@ from nu.psi.contracts.alpha import (
     ScalarDefinition,
     SimilarHit,
     StorageSchema,
+    TextValue,
 )
 from nu.psi.contracts.beta import (
     validate_artifact,
@@ -457,7 +459,7 @@ def _matches(entity: Entity, condition: Filter, schema: StorageSchema) -> bool:
             _equal(value, candidate, kind) for value in values for candidate in condition.values
         )
 
-    numbers = [value.value for value in values if isinstance(value, MeasurableValue)]
+    numbers = [value.value for value in values if isinstance(value, (MeasurableValue, DateValue))]
     if not numbers:
         return False
     return any(_compare(number, condition) for number in numbers)
@@ -466,6 +468,10 @@ def _matches(entity: Entity, condition: Filter, schema: StorageSchema) -> bool:
 def _equal(value: object, candidate: str | float, kind: AxisKind | None) -> bool:
     if isinstance(value, MeasurableValue):
         return kind is AxisKind.MEASURABLE and value.value == float(candidate)
+    if isinstance(value, DateValue):
+        return kind is AxisKind.DATE and value.value == float(candidate)
+    if isinstance(value, TextValue):
+        return kind is AxisKind.TEXT and value.value == candidate
     if isinstance(value, ReferenceValue):
         return value.target == candidate
     return getattr(value, "value", None) == candidate

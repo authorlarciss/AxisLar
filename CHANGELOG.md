@@ -8,7 +8,23 @@ project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.ht
 Проект ответвлён от шаблона BaseLar v0.6.1 (см. историю там). Первый
 релиз AxisLar — `0.1.0`.
 
-## [Unreleased]
+## [0.18.0] - 2026-12-05
+
+### Added
+
+- **Типы значений осей (ADR-0030, контракт 8).** `AxisKind.DATE` со
+  значением `DateValue` (секунды) и `AxisKind.TEXT` со значением `TextValue`.
+  У текстовой оси флаги `sortable`/`searchable`; на других видах они —
+  ошибка валидации.
+- Операторы: диапазоны и сравнения (`gt/gte/lt/lte/between`) разрешены для
+  `measurable` и `date`; вхождение и `any_of` — для `text` наравне со
+  словарём. `MemoryStorage` сравнивает даты как числа, текст — по значению.
+- `Capability`-мэппинг: `date → QUERY_MEASURABLE`, `text → QUERY_CATEGORICAL`.
+
+### Changed
+
+- `CONTRACT_VERSION = "8"` (`axislar-contract 8.0.0`): новые виды осей
+  ломают совместимость, плагины и продукт перевыпускаются под контракт 8.
 
 ## [0.17.0] - 2026-11-29
 

@@ -17,6 +17,10 @@ class AxisKind(StrEnum):
     CATEGORICAL = "categorical"
     MEASURABLE = "measurable"
     REFERENCE = "reference"
+    #: Дата: секунды от эпохи, порядок и диапазоны как у числа (ADR-0044).
+    DATE = "date"
+    #: Текст: строка; сортировка и поиск объявляются флагами оси (ADR-0044).
+    TEXT = "text"
 
 
 class AxisDefinition(BaseModel):
@@ -36,6 +40,10 @@ class AxisDefinition(BaseModel):
     target: str | None = None
     strict: bool = False
     values: tuple[str, ...] = ()
+    #: Текстовая ось сортируема (алфавитный диапазон), ADR-0044.
+    sortable: bool = False
+    #: Текстовая ось ищется по вхождению/шинглам, ADR-0044.
+    searchable: bool = False
     description: str | None = None
 
     @model_validator(mode="after")
@@ -50,6 +58,10 @@ class AxisDefinition(BaseModel):
             raise ValueError(f"axis {self.name!r}: strict axis requires a non-empty vocabulary")
         if len(set(self.values)) != len(self.values):
             raise ValueError(f"axis {self.name!r}: duplicate values in vocabulary")
+        if self.kind is not AxisKind.TEXT and (self.sortable or self.searchable):
+            raise ValueError(
+                f"axis {self.name!r}: sortable/searchable are only allowed for text axes"
+            )
         return self
 
 

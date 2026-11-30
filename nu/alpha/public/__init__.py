@@ -21,9 +21,11 @@ from nu.alpha.public.entities import Provenance as Provenance
 from nu.alpha.public.errors import DomainError as DomainError
 from nu.alpha.public.errors import ErrorCode as ErrorCode
 from nu.alpha.public.facets import CategoricalValue as CategoricalValue
+from nu.alpha.public.facets import DateValue as DateValue
 from nu.alpha.public.facets import FacetValue as FacetValue
 from nu.alpha.public.facets import MeasurableValue as MeasurableValue
 from nu.alpha.public.facets import ReferenceValue as ReferenceValue
+from nu.alpha.public.facets import TextValue as TextValue
 from nu.alpha.public.features import ClientProfile as ClientProfile
 from nu.alpha.public.features import FeatureManifest as FeatureManifest
 from nu.alpha.public.features import FeatureVariant as FeatureVariant
@@ -44,6 +46,7 @@ __all__ = [
     "AxisKind",
     "Capability",
     "CategoricalValue",
+    "DateValue",
     "ClientProfile",
     "DomainError",
     "Entity",
@@ -64,6 +67,7 @@ __all__ = [
     "QueryResult",
     "ReferenceLink",
     "ReferenceValue",
+    "TextValue",
     "ScalarDefinition",
     "SimilarHit",
     "StorageSchema",

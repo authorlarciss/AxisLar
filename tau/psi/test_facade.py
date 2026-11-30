@@ -32,4 +32,4 @@ def test_contract_version_comes_from_contract_package() -> None:
     import axislar_contract
 
     assert contracts.CONTRACT_VERSION == axislar_contract.CONTRACT_VERSION
-    assert axislar_contract.CONTRACT_VERSION == "7"
+    assert axislar_contract.CONTRACT_VERSION == "8"

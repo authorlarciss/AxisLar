@@ -115,7 +115,7 @@ pip install axislar_core-0.17.0-py3-none-any.whl
 
 ## Статус
 
-`0.17.0` (контракт 7) — ядро. Модель и проверки, порт хранилища
+`0.18.0` (контракт 8) — ядро: типы значений `date` и `text` с флагами `sortable`/`searchable`. Модель и проверки, порт хранилища
 (tombstone-семантика, артефакты по хэшу, потоковая запись и чтение
 `put_artifact_stream`/`open_artifact`, каталог без байтов `adopt_artifact`,
 поиск по близости `ISimilarityIndex`/`SimilarHit` и формат эмбеддинга),

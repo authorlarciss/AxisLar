@@ -10,7 +10,7 @@
 | Поле | Тип | Смысл |
 |------|-----|-------|
 | `name` | `str` | Имя оси. Плоское, не иерархическое. Неизменяемо: переименование = новая ось |
-| `kind` | `categorical` \| `measurable` \| `reference` | Тип значения |
+| `kind` | `categorical` \| `measurable` \| `reference` \| `date` \| `text` | Тип значения (ADR-0030) |
 | `multi` | `bool` | Разрешено ли несколько значений на объект |
 | `target` | `str \| None` | Для `reference`: ожидаемый вид цели (kind объекта) |
 | `strict` | `bool` | Для `categorical`: закрыт ли словарь значений |
