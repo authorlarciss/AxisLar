@@ -15,7 +15,7 @@ authors = [
 ]
 dependencies = [
     "pydantic>=2.14.4",
-    "axislar-contract>=7,<8",
+    "axislar-contract>=8,<9",
 ]
 
 [project.urls]

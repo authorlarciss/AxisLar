@@ -61,3 +61,14 @@ async def test_numeric_operator_on_text_is_rejected() -> None:
         await core.query(Query(all=(Filter(axis="name", op=Operator.GT, values=(1.0,)),)))
     codes = {error.code for error in caught.value.errors}
     assert ErrorCode.TYPE_MISMATCH in codes
+
+
+async def test_text_contains_is_substring() -> None:
+    core = await core_with_typed_schema()
+    await core.upsert(
+        Entity(id=EntityId("e1"), kind="note", facets={"name": (TextValue(value="Berserk edit"),)})
+    )
+    partial = Query(all=(Filter(axis="name", op=Operator.CONTAINS, values=("Berserk",)),))
+    assert (await core.query(partial)).ids == ("e1",), "вхождение подстроки, а не равенство"
+    missing = Query(all=(Filter(axis="name", op=Operator.CONTAINS, values=("Eva",)),))
+    assert (await core.query(missing)).ids == ()

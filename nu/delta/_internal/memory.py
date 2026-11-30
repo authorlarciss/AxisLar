@@ -449,7 +449,13 @@ def _matches(entity: Entity, condition: Filter, schema: StorageSchema) -> bool:
     kind = axis.kind if axis is not None else None
 
     if condition.op is Operator.CONTAINS:
-        return any(_equal(value, condition.values[0], kind) for value in values)
+        candidate = condition.values[0]
+        if kind is AxisKind.TEXT:
+            # Текст: вхождение подстроки, а не равенство (ADR-0044).
+            return any(
+                isinstance(value, TextValue) and str(candidate) in value.value for value in values
+            )
+        return any(_equal(value, candidate, kind) for value in values)
     if condition.op is Operator.ANY_OF:
         return any(
             _equal(value, candidate, kind) for value in values for candidate in condition.values
